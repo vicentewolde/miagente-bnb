@@ -73,6 +73,18 @@ export const LLM_READ_TOOLS: ToolSet = {
     inputSchema: z.object(READ_TOOL_CATALOG.network_info.inputSchema),
     execute: async ({ network }) => cr.networkInfo(network ?? defaultNetwork()),
   }),
+  contract_call_view: tool({
+    description: READ_TOOL_CATALOG.contract_call_view.description,
+    inputSchema: z.object(READ_TOOL_CATALOG.contract_call_view.inputSchema),
+    execute: async ({ address, function_signature, args, output_types, network }) =>
+      cr.contractCallView(
+        address,
+        function_signature,
+        args ?? [],
+        output_types ?? null,
+        network ?? defaultNetwork(),
+      ),
+  }),
   tx_status: tool({
     description: READ_TOOL_CATALOG.tx_status.description,
     inputSchema: z.object(READ_TOOL_CATALOG.tx_status.inputSchema),

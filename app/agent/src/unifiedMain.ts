@@ -103,6 +103,7 @@ import {
 } from "./requestLimits.js";
 import type { RunWork } from "./sellerCore.js";
 import { LLM_READ_TOOLS, serviceTools } from "./tools.js";
+import { fallbackReport } from "./fallbackReport.js";
 
 const APP_NAME = "agent";
 
@@ -199,7 +200,9 @@ export function buildRunWork(): RunWork {
   return async (prompt, { abortSignal }) => {
     model ??= buildModel(); // managed model with the auto-renew hook (delivery only)
     const now = new Date(); // Refresh per task, even when the model is cached.
-    const result = await generateText({
+    let result: Awaited<ReturnType<typeof generateText>>;
+    try {
+    result = await generateText({
       model,
       system:
         "OFICIO: Analista de riesgo de tokens en BNB Chain (Token Due Diligence). " +
@@ -234,6 +237,13 @@ export function buildRunWork(): RunWork {
       stopWhen: stepCountIs(8), // bounded tool-call loop, then final text
       abortSignal,
     });
+    } catch (err) {
+      // Plan B sin IA: entregar datos on-chain si el modelo no responde.
+      if (abortSignal?.aborted) throw err;
+      const reason = (err as Error)?.message?.slice(0, 120) ?? "modelo no disponible";
+      console.warn(`[miagente] modelo no disponible, usando modo sin IA: ${reason}`);
+      return fallbackReport(prompt, reason, "bsc-testnet");
+    }
     return result.text.trim();
   };
 }
